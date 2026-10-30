@@ -13,3 +13,33 @@ button {
   font-size: 16px;
   cursor: pointer;
 }
+
+label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+input {
+  box-sizing: border-box;
+  width: min(100%, 320px);
+}
+
+#dataOutput {
+  max-width: 680px;
+  margin-bottom: 16px;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  font-size: 16px;
+}
+
+#dataHelp {
+  line-height: 1.5;
+}
+
+button {
+  margin-top: 8px;
+}

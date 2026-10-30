@@ -79,6 +79,9 @@ document.getElementById("openBtn").onclick = () => {
 
 document.getElementById("changeBtn").onclick = () => {
     store.clear();
+    document.getElementById("dataOutput").hidden = true;
+    document.getElementById("dataUrl").value = "";
+    document.getElementById("launchBtn").hidden = false;
     saved.hidden = true;
     setup.hidden = false;
 };
@@ -86,6 +89,24 @@ document.getElementById("changeBtn").onclick = () => {
 const params = new URLSearchParams(location.search);
 const dataMode = params.has("data");
 if (params.has("reset")) store.clear();
+if (dataMode) {
+    document.title = "Data URL launcher";
+    document.getElementById("openBtn").textContent = "Save and generate";
+    document.getElementById("launchBtn").textContent = "Generate data URL";
+}
+
+document.getElementById("copyBtn").onclick = async () => {
+    const field = document.getElementById("dataUrl");
+    try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = "Copied. Paste into the address bar and press Enter.";
+    } catch (error) {
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, field.value.length);
+        status.textContent = "Copy is unavailable. Copy the selected URL, then paste it into the address bar and press Enter.";
+    }
+};
 
 // Popup blocked and nothing to click: show the page in this tab instead, so
 // it still goes straight there. The address bar keeps this site's URL.
@@ -110,77 +131,54 @@ function embedHere(url) {
     window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = ""; return ""; };
 }
 
-// Keep relative assets and links pointing at the fetched page's original location.
-async function toDataUrl(url) {
+// A data document wraps the live site rather than copying its HTML. The site
+// keeps its HTTPS origin and assets. Cookie and embedding rules still apply.
+function toDataUrl(url) {
     const target = new URL(url);
-    if (target.protocol === "data:") return url;
-    if (!["http:", "https:"].includes(target.protocol)) {
+    if (!["http:", "https:", "data:"].includes(target.protocol)) {
         throw new Error("Data mode supports HTTP, HTTPS, or data URLs.");
     }
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`The site returned HTTP ${response.status}.`);
-    const type = response.headers.get("content-type") || "";
-    if (type && !/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(type)) {
-        throw new Error("Data mode requires an HTML page.");
-    }
-    const html = await response.text();
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const sourceUrl = response.url || url;
-    const originalBase = doc.querySelector("base[href]");
-    const base = doc.createElement("base");
-    base.href = originalBase
-        ? new URL(originalBase.getAttribute("href"), sourceUrl).href
-        : sourceUrl;
-    doc.head.prepend(base);
-    // Put the charset before any non-ASCII content, regardless of the source encoding.
-    doc.querySelectorAll("meta[charset], meta[http-equiv]").forEach(meta => {
-        if (meta.hasAttribute("charset") ||
-            meta.getAttribute("http-equiv").toLowerCase() === "content-type") meta.remove();
-    });
-    const charset = doc.createElement("meta");
-    charset.setAttribute("charset", "utf-8");
-    doc.head.prepend(charset);
-    return "data:text/html;charset=utf-8," + encodeURIComponent(
-        "<!DOCTYPE html>\n" + doc.documentElement.outerHTML
-    );
+    const esc = target.href.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Launcher</title>
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+        iframe { display: block; border: none; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+    <iframe title="Saved site" src="${esc}"></iframe>
+    <script>
+        addEventListener("beforeunload", function (event) {
+            event.preventDefault();
+            event.returnValue = "";
+        });
+    </script>
+</body>
+</html>`;
+    return "data:text/html;charset=utf-8," + encodeURIComponent(html);
 }
 
-let dataLoading = false;
-async function runData(url, automatic = false) {
-    if (dataLoading) return;
-    dataLoading = true;
-    // Reserve the popup before fetching, while a button click still grants permission.
-    const win = window.open("about:blank");
-    status.textContent = "Fetching saved page...";
-    document.getElementById("launchBtn").disabled = true;
-    document.getElementById("changeBtn").disabled = true;
-    if (win) win.document.body.textContent = "Fetching saved page...";
+function runData(url) {
     try {
-        const dataUrl = await toDataUrl(url);
-        if (win && !win.closed) {
-            launch(dataUrl, win);
-            closeSelf();
-        } else if (automatic && !win) {
-            embedHere(dataUrl);
-        } else {
-            status.textContent = "Popup blocked or closed. Allow popups, then press Launch.";
-        }
+        const dataUrl = toDataUrl(url);
+        document.getElementById("dataUrl").value = dataUrl;
+        document.getElementById("dataOutput").hidden = false;
+        document.getElementById("launchBtn").hidden = true;
+        status.textContent = "Your data wrapper is ready. Copy the URL below.";
     } catch (error) {
-        if (win && !win.closed) win.close();
-        status.textContent = error instanceof TypeError
-            ? "Could not fetch this page. The site may block cross-origin fetching (CORS), or the network may be unavailable."
-            : error.message;
-    } finally {
-        dataLoading = false;
-        document.getElementById("launchBtn")?.removeAttribute("disabled");
-        document.getElementById("changeBtn")?.removeAttribute("disabled");
+        status.textContent = error.message;
     }
 }
 
 const existing = store.get();
 if (existing && dataMode) {
     showSaved(existing);
-    runData(existing, true);
+    runData(existing);
 } else if (existing) {
     if (launch(existing)) {
         closeSelf();

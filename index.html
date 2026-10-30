@@ -2,6 +2,7 @@
 <html>
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>about:blank opener</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -9,12 +10,19 @@
   <h1>Opener</h1>
 
   <div id="setup">
-    <input id="urlInput" type="text" placeholder="https://example.com" style="width:300px;">
+    <label for="urlInput">Site URL</label>
+    <input id="urlInput" type="text" placeholder="https://example.com">
     <button id="openBtn">Save and open</button>
   </div>
 
   <div id="saved" hidden>
-    <p id="status">Launching...</p>
+    <p id="status" role="status" aria-live="polite">Launching...</p>
+    <div id="dataOutput" hidden>
+      <label for="dataUrl">Data wrapper URL</label>
+      <textarea id="dataUrl" rows="4" readonly spellcheck="false" aria-describedby="dataHelp"></textarea>
+      <p id="dataHelp">Copy this URL, paste it into the address bar, and press Enter. The address will start with data: and your saved site will load inside it.</p>
+      <button id="copyBtn" type="button">Copy data URL</button>
+    </div>
     <button id="launchBtn">Launch</button>
     <button id="changeBtn">Change link</button>
   </div>
